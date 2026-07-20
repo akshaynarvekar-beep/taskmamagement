@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Control</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F2F4F6; --panel:#FFFFFF; --ink:#101B2D; --ink-2:#4A5568; --ink-3:#8A94A6;
+  --line:#DDE2E9; --accent:#0F52D9; --accent-soft:#E4ECFC;
+  --low:#6B7A8F; --med:#0F52D9; --high:#E08A00; --crit:#C6252B;
+  --ok:#0E7C46; --ok-soft:#E1F2E9; --warn-soft:#FCEFDB; --crit-soft:#FAE4E5;
+  --shadow:0 1px 3px rgba(16,27,45,.08), 0 4px 16px rgba(16,27,45,.06);
+  --r:10px;
+}
+[data-theme="dark"]{
+  --paper:#0D1420; --panel:#151F31; --ink:#EDF1F7; --ink-2:#A9B4C6; --ink-3:#66738A;
+  --line:#26324A; --accent:#5B8DEF; --accent-soft:#1B2B4D;
+  --low:#7C8BA0; --med:#5B8DEF; --high:#F0A63A; --crit:#EF6A6E;
+  --ok:#3FBF7F; --ok-soft:#12301F; --warn-soft:#3A2C10; --crit-soft:#3A1517;
+  --shadow:0 1px 3px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans',sans-serif;background:var(--paper);color:var(--ink);font-size:14px;line-height:1.5;transition:background .2s,color .2s}
+.mono{font-family:'IBM Plex Mono',monospace}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+label{font-size:12px;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:4px}
+
+/* ---------- Header ---------- */
+header{position:sticky;top:0;z-index:50;background:var(--panel);border-bottom:1px solid var(--line);padding:0 20px;display:flex;align-items:center;gap:14px;height:58px}
+.brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.brand b{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.brand span{font-size:11px;color:var(--ink-3);font-family:'IBM Plex Mono',monospace}
+.lamp{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-3);font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.lamp i{width:8px;height:8px;border-radius:50%;background:var(--ink-3);display:inline-block}
+.lamp.on i{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.lamp.err i{background:var(--crit);box-shadow:0 0 6px var(--crit)}
+.lamp.demo i{background:var(--high)}
+nav{display:flex;gap:2px;margin-left:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:3px}
+nav button{border:none;background:transparent;color:var(--ink-2);padding:6px 14px;border-radius:6px;font-weight:600;font-size:13px}
+nav button.active{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+.hbtn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 12px;font-weight:600;font-size:13px}
+.hbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ---------- Layout ---------- */
+main{max-width:1240px;margin:0 auto;padding:22px 20px 80px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.toolbar input[type=search]{max-width:260px}
+.toolbar select{width:auto;min-width:130px}
+.count{font-size:12px;color:var(--ink-3);font-family:'IBM Plex Mono',monospace;margin-left:auto}
+
+/* ---------- Stat cards ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
+.stat .v{font-size:26px;font-weight:700;font-family:'IBM Plex Mono',monospace;line-height:1.1}
+.stat .l{font-size:11px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.stat.alert .v{color:var(--crit)}
+.stat.good .v{color:var(--ok)}
+
+/* ---------- Charts ---------- */
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
+.chart h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);margin-bottom:12px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px;font-size:12px;color:var(--ink-2)}
+.legend i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:5px}
+
+/* ---------- Task cards (list + kanban) ---------- */
+.tlist{display:flex;flex-direction:column;gap:8px}
+.tcard{display:flex;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);align-items:flex-start;position:relative}
+.gauge{width:5px;align-self:stretch;border-radius:3px;flex-shrink:0}
+.g-Low{background:var(--low)} .g-Medium{background:var(--med)} .g-High{background:var(--high)} .g-Critical{background:var(--crit)}
+.tmain{flex:1;min-width:0}
+.tname{font-weight:600;font-size:14px}
+.tname.done{text-decoration:line-through;color:var(--ink-3)}
+.tmeta{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:5px;font-size:12px;color:var(--ink-2);align-items:center}
+.pill{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px solid var(--line)}
+.pill.p-Low{color:var(--low)} .pill.p-Medium{color:var(--med)} .pill.p-High{color:var(--high);background:var(--warn-soft)} .pill.p-Critical{color:var(--crit);background:var(--crit-soft)}
+.pill.overdue{color:var(--crit);background:var(--crit-soft);border-color:transparent}
+.pill.cat{color:var(--ink-2);background:var(--paper)}
+.pill.rec{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.tacts{display:flex;gap:6px;flex-shrink:0}
+.tacts button{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 10px;font-size:12px;color:var(--ink-2);font-weight:600}
+.tacts .done-btn{color:var(--ok)}
+.tacts .del-btn:hover{color:var(--crit);border-color:var(--crit)}
+.checkwrap{padding-top:2px}
+.checkwrap input{width:17px;height:17px;accent-color:var(--ok);cursor:pointer}
+
+/* ---------- Kanban ---------- */
+.kanban{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start}
+.kcol{background:var(--paper);border:1px dashed var(--line);border-radius:var(--r);padding:10px;min-height:180px}
+.kcol h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-2);padding:4px 6px 10px;display:flex;justify-content:space-between}
+.kcol .tcard{margin-bottom:8px;cursor:grab}
+.kcol.dragover{border-color:var(--accent);background:var(--accent-soft)}
+
+/* ---------- Calendar ---------- */
+.calhead{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.calhead h2{font-size:16px}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.calgrid .dow{font-size:11px;text-transform:uppercase;color:var(--ink-3);text-align:center;padding:4px 0;letter-spacing:.05em}
+.cday{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:86px;padding:6px;font-size:12px}
+.cday .dn{font-family:'IBM Plex Mono',monospace;color:var(--ink-3);font-size:11px}
+.cday.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cday.blank{background:transparent;border:none}
+.chip{display:block;width:100%;text-align:left;border:none;border-radius:4px;padding:2px 5px;margin-top:3px;font-size:11px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.c-Low{background:var(--low)} .chip.c-Medium{background:var(--med)} .chip.c-High{background:var(--high)} .chip.c-Critical{background:var(--crit)}
+.chip.c-done{background:var(--ink-3);text-decoration:line-through}
+
+/* ---------- Modal ---------- */
+.overlay{position:fixed;inset:0;background:rgba(10,16,28,.55);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:100;overflow:auto}
+.overlay.open{display:flex}
+.modal{background:var(--panel);border-radius:14px;width:100%;max-width:560px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal h2{font-size:16px;margin-bottom:16px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.frow.one{grid-template-columns:1fr}
+.mfoot{display:flex;justify-content:space-between;margin-top:18px;gap:10px}
+.mfoot .right{display:flex;gap:10px;margin-left:auto}
+
+/* ---------- Toasts ---------- */
+#toasts{position:fixed;bottom:18px;right:18px;display:flex;flex-direction:column;gap:8px;z-index:200;max-width:320px}
+.toast{background:var(--ink);color:var(--paper);border-radius:8px;padding:10px 14px;font-size:13px;box-shadow:var(--shadow);animation:tin .2s ease}
+[data-theme="dark"] .toast{background:#EDF1F7;color:#0D1420}
+.toast.warn{background:var(--crit);color:#fff}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.empty{text-align:center;color:var(--ink-3);padding:50px 0;font-size:13px}
+.empty b{display:block;font-size:15px;color:var(--ink-2);margin-bottom:4px}
+@media(max-width:760px){
+  header{flex-wrap:wrap;height:auto;padding:10px 14px;gap:8px}
+  nav{margin-left:0;order:3;width:100%;justify-content:space-between}
+  nav button{flex:1}
+  .toolbar input[type=search]{max-width:100%}
+  .cday{min-height:60px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><b>Task Control</b><span id="brandTag">v1.0</span></div>
+  <div class="lamp" id="syncLamp"><i></i><span id="syncText">connecting</span></div>
+  <nav id="nav">
+    <button data-view="dashboard" class="active">Dashboard</button>
+    <button data-view="list">List</button>
+    <button data-view="kanban">Kanban</button>
+    <button data-view="calendar">Calendar</button>
+  </nav>
+  <button class="hbtn" id="themeBtn" title="Switch theme">Theme</button>
+  <button class="hbtn" id="exportBtn" title="Download CSV">Export</button>
+  <button class="hbtn primary" id="addBtn">+ Add task</button>
+</header>
+
+<main>
+  <div class="toolbar" id="toolbar">
+    <input type="search" id="q" placeholder="Search tasks, notes, categories">
+    <select id="fStatus"><option value="">All statuses</option><option>Pending</option><option>Completed</option><option value="Overdue">Overdue</option></select>
+    <select id="fPriority"><option value="">All priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
+    <select id="fCategory"><option value="">All categories</option></select>
+    <select id="sortBy">
+      <option value="due">Sort: due date</option>
+      <option value="priority">Sort: priority</option>
+      <option value="created">Sort: newest</option>
+      <option value="name">Sort: name</option>
+    </select>
+    <span class="count" id="countLabel"></span>
+  </div>
+  <div id="viewRoot"></div>
+</main>
+
+<!-- Task modal -->
+<div class="overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle">Add task</h2>
+    <div class="frow one"><div><label>Task name</label><input id="mName" maxlength="200" placeholder="What needs to be done"></div></div>
+    <div class="frow one"><div><label>Description</label><textarea id="mDesc" rows="2" placeholder="Optional details"></textarea></div></div>
+    <div class="frow">
+      <div><label>Category</label><input id="mCat" list="catList" placeholder="Work, Personal, Finance"><datalist id="catList"></datalist></div>
+      <div><label>Priority</label><select id="mPriority"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+    </div>
+    <div class="frow">
+      <div><label>Due date</label><input type="date" id="mDate"></div>
+      <div><label>Due time</label><input type="time" id="mTime"></div>
+    </div>
+    <div class="frow">
+      <div><label>Reminder</label><select id="mReminder">
+        <option value="">No reminder</option>
+        <option value="5">5 minutes before</option>
+        <option value="15">15 minutes before</option>
+        <option value="30">30 minutes before</option>
+        <option value="60">1 hour before</option>
+        <option value="1440">1 day before</option>
+        <option value="custom">Custom</option>
+      </select></div>
+      <div><label>Repeats</label><select id="mRecurring"><option>None</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></div>
+    </div>
+    <div class="frow" id="customRemRow" style="display:none">
+      <div><label>Custom reminder (minutes before)</label><input type="number" id="mCustomRem" min="1" max="43200" placeholder="e.g. 120"></div>
+      <div></div>
+    </div>
+    <div class="frow">
+      <div><label>Assigned to</label><input id="mAssigned" placeholder="Name or email"></div>
+      <div><label>Attachment link</label><input id="mAttach" placeholder="https://drive.google.com/..."></div>
+    </div>
+    <div class="frow one"><div><label>Notes</label><textarea id="mNotes" rows="2"></textarea></div></div>
+    <div class="mfoot">
+      <span id="mError" style="color:var(--crit);font-size:12px;align-self:center"></span>
+      <div class="right">
+        <button class="hbtn" id="mCancel">Cancel</button>
+        <button class="hbtn primary" id="mSave">Save task</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script>
+/* =====================================================================
+   TASK CONTROL - application logic
+   Sync model: Google Sheets via Apps Script web app. Every change is
+   pushed immediately; the sheet is the source of truth; the app polls
+   every POLL_SECONDS so all devices converge. If a push fails it is
+   queued and retried, so no change is ever silently lost.
+   ===================================================================== */
+
+// ================= CONFIG - fill these two in after backend setup =================
+const SCRIPT_URL = "";   // PASTE YOUR WEB APP URL HERE after Deploy (ends with /exec). This is the only blank left.
+const API_TOKEN  = "rath-tms-uVUQNF15WMHwMDB9xGXliGJFpdggnWWx";   // already matches Code.gs, change both together if you rotate it
+const POLL_SECONDS = 30; // cross-device refresh interval
+// ==================================================================================
+
+const DEMO = !SCRIPT_URL || !API_TOKEN;
+const PRIORITY_ORDER = { Critical: 0, High: 1, Medium: 2, Low: 3 };
+const PRIORITY_COLORS = { Low: "--low", Medium: "--med", High: "--high", Critical: "--crit" };
+
+let state = {
+  tasks: [],
+  view: "dashboard",
+  q: "", fStatus: "", fPriority: "", fCategory: "", sortBy: "due",
+  editingId: null,
+  calMonth: new Date().getMonth(),
+  calYear: new Date().getFullYear(),
+  queue: [],            // unsynced changes waiting for retry
+  notified: {},         // reminder dedupe per session: id -> last notify ts
+  syncing: false
+};
+
+// ---------------- Utilities ----------------
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => "T-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+const todayStr = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+
+function dueDateTime(t) {
+  if (!t.dueDate) return null;
+  const dt = new Date(t.dueDate + "T" + (t.dueTime || "23:59") + ":00");
+  return isNaN(dt) ? null : dt;
+}
+function isOverdue(t) {
+  if (t.status === "Completed") return false;
+  const d = dueDateTime(t);
+  return d ? new Date() > d : false;
+}
+function fmtDue(t) {
+  if (!t.dueDate) return "No due date";
+  const d = dueDateTime(t);
+  const opts = { day: "numeric", month: "short" };
+  let s = d.toLocaleDateString("en-IN", opts);
+  if (t.dueTime) s += ", " + d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  return s;
+}
+function toast(msg, warn) {
+  const el = document.createElement("div");
+  el.className = "toast" + (warn ? " warn" : "");
+  el.textContent = msg;
+  $("#toasts").appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+function setLamp(mode, text) {
+  const lamp = $("#syncLamp");
+  lamp.className = "lamp " + mode;
+  $("#syncText").textContent = text;
+}
+
+// ---------------- Sync engine ----------------
+async function apiGet() {
+  const res = await fetch(SCRIPT_URL + "?token=" + encodeURIComponent(API_TOKEN), { method: "GET" });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || "Fetch failed");
+  return data.tasks;
+}
+async function apiPost(payload) {
+  payload.token = API_TOKEN;
+  const res = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) }); // text/plain body avoids CORS preflight
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error || "Save failed");
+  return data;
+}
+
+async function refreshFromSheet(silent) {
+  if (DEMO) return;
+  try {
+    state.syncing = true;
+    if (!silent) setLamp("", "syncing");
+    const tasks = await apiGet();
+    // keep local edits that are still queued (they are newer than the sheet)
+    const queuedIds = new Set(state.queue.filter(q => q.action === "upsert").map(q => q.task.id));
+    const deletedIds = new Set(state.queue.filter(q => q.action === "delete").map(q => q.taskId));
+    const local = state.tasks.filter(t => queuedIds.has(t.id));
+    state.tasks = tasks.filter(t => !queuedIds.has(t.id) && !deletedIds.has(t.id)).concat(local);
+    setLamp("on", "synced " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
+    render();
+  } catch (e) {
+    setLamp("err", "offline, changes queued");
+  } finally {
+    state.syncing = false;
+  }
+}
+
+async function push(change) {
+  if (DEMO) return;
+  try {
+    await apiPost(change);
+    setLamp("on", "synced " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
+  } catch (e) {
+    state.queue.push(change);
+    setLamp("err", "offline, " + state.queue.length + " queued");
+  }
+}
+async function flushQueue() {
+  if (DEMO || !state.queue.length) return;
+  const pending = state.queue.slice();
+  state.queue = [];
+  for (const change of pending) {
+    try { await apiPost(change); }
+    catch (e) { state.queue.push(change); }
+  }
+  if (!state.queue.length) { setLamp("on", "synced"); toast("Queued changes saved to sheet"); }
+}
+
+// ---------------- Task operations ----------------
+function saveTask(t) {
+  t.updatedAt = new Date().toISOString();
+  const i = state.tasks.findIndex(x => x.id === t.id);
+  if (i > -1) state.tasks[i] = t; else state.tasks.push(t);
+  push({ action: "upsert", task: t });
+  render();
+}
+function removeTask(id) {
+  const t = state.tasks.find(x => x.id === id);
+  if (!t) return;
+  if (!confirm('Delete "' + t.name + '"? This also removes its row in the sheet.')) return;
+  state.tasks = state.tasks.filter(x => x.id !== id);
+  push({ action: "delete", taskId: id });
+  toast("Task deleted");
+  render();
+}
+function toggleComplete(id) {
+  const t = state.tasks.find(x => x.id === id);
+  if (!t) return;
+  if (t.status === "Completed") {
+    t.status = "Pending";
+    t.completedAt = "";
+    saveTask(t);
+    return;
+  }
+  t.status = "Completed";
+  t.completedAt = new Date().toISOString();
+  delete state.notified[t.id];
+  saveTask(t);
+  toast("Completed: " + t.name);
+  // Recurring: spawn the next occurrence exactly once, with a fresh ID
+  if (t.recurring && t.recurring !== "None" && t.dueDate) {
+    const next = Object.assign({}, t);
+    next.id = uid();
+    next.status = "Pending";
+    next.completedAt = "";
+    next.createdAt = new Date().toISOString();
+    const d = new Date(t.dueDate + "T00:00:00");
+    if (t.recurring === "Daily") d.setDate(d.getDate() + 1);
+    if (t.recurring === "Weekly") d.setDate(d.getDate() + 7);
+    if (t.recurring === "Monthly") d.setMonth(d.getMonth() + 1);
+    next.dueDate = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    saveTask(next);
+    toast("Next " + t.recurring.toLowerCase() + " occurrence created for " + fmtDue(next));
+  }
+}
+
+// ---------------- Reminder engine (in-app + browser notifications) ----------------
+function requestNotifyPermission() {
+  if ("Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission();
+  }
+}
+function notify(title, body) {
+  toast(title + " " + body, true);
+  if ("Notification" in window && Notification.permission === "granted") {
+    try { new Notification(title, { body: body }); } catch (e) { /* mobile browsers may block */ }
+  }
+}
+function reminderTick() {
+  const now = new Date();
+  state.tasks.forEach(t => {
+    if (t.status !== "Pending") return;
+    const due = dueDateTime(t);
+    if (!due) return;
+    const last = state.notified[t.id] || 0;
+
+    // pre-due reminder window
+    if (t.reminder) {
+      const remindAt = new Date(due.getTime() - Number(t.reminder) * 60000);
+      if (now >= remindAt && now < due && now - last > 10 * 60000) {
+        state.notified[t.id] = now.getTime();
+        notify("Reminder: " + t.name, "Due " + fmtDue(t));
+      }
+    }
+    // overdue: re-alert every 15 minutes until completed
+    if (now > due && now - last > 15 * 60000) {
+      state.notified[t.id] = now.getTime();
+      notify("Overdue: " + t.name, "Was due " + fmtDue(t));
+    }
+  });
+  // live refresh of relative states (overdue pills, dashboard counts)
+  if (state.view === "dashboard" || state.view === "list") render();
+}
+
+// ---------------- Filtering + sorting ----------------
+function visibleTasks() {
+  let list = state.tasks.slice();
+  const q = state.q.trim().toLowerCase();
+  if (q) list = list.filter(t => (t.name + " " + t.description + " " + t.category + " " + t.notes + " " + t.assignedTo).toLowerCase().includes(q));
+  if (state.fStatus === "Overdue") list = list.filter(isOverdue);
+  else if (state.fStatus) list = list.filter(t => t.status === state.fStatus);
+  if (state.fPriority) list = list.filter(t => t.priority === state.fPriority);
+  if (state.fCategory) list = list.filter(t => (t.category || "General") === state.fCategory);
+
+  const by = state.sortBy;
+  list.sort((a, b) => {
+    if (by === "priority") return (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9);
+    if (by === "created") return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    if (by === "name") return String(a.name).localeCompare(String(b.name));
+    const da = dueDateTime(a), db = dueDateTime(b);
+    if (!da && !db) return 0; if (!da) return 1; if (!db) return -1;
+    return da - db;
+  });
+  return list;
+}
+
+// ---------------- Rendering ----------------
+function render() {
+  refreshCategoryOptions();
+  $("#toolbar").style.display = state.view === "dashboard" ? "none" : "flex";
+  const root = $("#viewRoot");
+  if (state.view === "dashboard") root.innerHTML = renderDashboard();
+  if (state.view === "list") root.innerHTML = renderList();
+  if (state.view === "kanban") { root.innerHTML = renderKanban(); wireKanbanDrag(); }
+  if (state.view === "calendar") root.innerHTML = renderCalendar();
+  const vis = state.view === "dashboard" ? state.tasks.length : visibleTasks().length;
+  $("#countLabel").textContent = vis + " / " + state.tasks.length + " tasks";
+}
+
+function taskCardHTML(t, draggable) {
+  const overdue = isOverdue(t);
+  return '<div class="tcard"' + (draggable ? ' draggable="true" data-id="' + t.id + '"' : "") + '>' +
+    '<div class="gauge g-' + esc(t.priority) + '"></div>' +
+    '<div class="checkwrap"><input type="checkbox" ' + (t.status === "Completed" ? "checked" : "") + ' onchange="toggleComplete(\'' + t.id + '\')" title="Mark complete"></div>' +
+    '<div class="tmain">' +
+      '<div class="tname' + (t.status === "Completed" ? " done" : "") + '">' + esc(t.name) + '</div>' +
+      '<div class="tmeta">' +
+        '<span class="pill p-' + esc(t.priority) + '">' + esc(t.priority) + '</span>' +
+        '<span class="pill cat">' + esc(t.category || "General") + '</span>' +
+        (overdue ? '<span class="pill overdue">Overdue</span>' : "") +
+        (t.recurring && t.recurring !== "None" ? '<span class="pill rec">' + esc(t.recurring) + '</span>' : "") +
+        '<span class="mono">' + esc(fmtDue(t)) + '</span>' +
+        (t.assignedTo ? "<span>" + esc(t.assignedTo) + "</span>" : "") +
+        (t.attachment ? '<a href="' + esc(t.attachment) + '" target="_blank" rel="noopener">Attachment</a>' : "") +
+      '</div>' +
+      (t.description ? '<div style="font-size:12px;color:var(--ink-3);margin-top:4px">' + esc(t.description) + "</div>" : "") +
+    '</div>' +
+    '<div class="tacts">' +
+      '<button onclick="openModal(\'' + t.id + '\')">Edit</button>' +
+      '<button class="del-btn" onclick="removeTask(\'' + t.id + '\')">Delete</button>' +
+    '</div></div>';
+}
+
+function renderList() {
+  const list = visibleTasks();
+  if (!list.length) return '<div class="empty"><b>No tasks match</b>Adjust filters or add a new task.</div>';
+  return '<div class="tlist">' + list.map(t => taskCardHTML(t, false)).join("") + "</div>";
+}
+
+function renderKanban() {
+  const list = visibleTasks();
+  const pending = list.filter(t => t.status === "Pending" && !isOverdue(t));
+  const overdue = list.filter(isOverdue);
+  const done = list.filter(t => t.status === "Completed");
+  const col = (key, title, arr) =>
+    '<div class="kcol" data-status="' + key + '"><h3>' + title + "<span>" + arr.length + "</span></h3>" +
+    (arr.length ? arr.map(t => taskCardHTML(t, true)).join("") : '<div class="empty" style="padding:16px 0">Empty</div>') + "</div>";
+  return '<div class="kanban">' + col("Overdue", "Overdue", overdue) + col("Pending", "Pending", pending) + col("Completed", "Completed", done) + "</div>";
+}
+function wireKanbanDrag() {
+  document.querySelectorAll(".kcol .tcard").forEach(card => {
+    card.addEventListener("dragstart", e => e.dataTransfer.setData("text/plain", card.dataset.id));
+  });
+  document.querySelectorAll(".kcol").forEach(colEl => {
+    colEl.addEventListener("dragover", e => { e.preventDefault(); colEl.classList.add("dragover"); });
+    colEl.addEventListener("dragleave", () => colEl.classList.remove("dragover"));
+    colEl.addEventListener("drop", e => {
+      e.preventDefault(); colEl.classList.remove("dragover");
+      const id = e.dataTransfer.getData("text/plain");
+      const t = state.tasks.find(x => x.id === id);
+      if (!t) return;
+      const target = colEl.dataset.status;
+      if (target === "Completed" && t.status !== "Completed") toggleComplete(id);
+      else if (target !== "Completed" && t.status === "Completed") toggleComplete(id);
+      else render();
+    });
+  });
+}
+
+function renderCalendar() {
+  const y = state.calYear, m = state.calMonth;
+  const first = new Date(y, m, 1);
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const startDow = first.getDay();
+  const monthName = first.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const tstr = todayStr();
+
+  let cells = "";
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach(d => cells += '<div class="dow">' + d + "</div>");
+  for (let i = 0; i < startDow; i++) cells += '<div class="cday blank"></div>';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    const dayTasks = visibleTasks().filter(t => t.dueDate === ds);
+    cells += '<div class="cday' + (ds === tstr ? " today" : "") + '"><span class="dn">' + d + "</span>" +
+      dayTasks.map(t => '<button class="chip ' + (t.status === "Completed" ? "c-done" : "c-" + esc(t.priority)) + '" onclick="openModal(\'' + t.id + '\')" title="' + esc(t.name) + '">' + esc(t.name) + "</button>").join("") +
+      "</div>";
+  }
+  return '<div class="calhead">' +
+    '<button class="hbtn" onclick="calShift(-1)">&#8592;</button>' +
+    "<h2>" + monthName + "</h2>" +
+    '<button class="hbtn" onclick="calShift(1)">&#8594;</button>' +
+    '<button class="hbtn" onclick="calToday()">Today</button>' +
+    '</div><div class="calgrid">' + cells + "</div>";
+}
+function calShift(n) { state.calMonth += n; if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; } if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; } render(); }
+function calToday() { const d = new Date(); state.calMonth = d.getMonth(); state.calYear = d.getFullYear(); render(); }
+
+// ---------------- Dashboard + SVG charts ----------------
+function cssVar(name) { return getComputedStyle(document.body).getPropertyValue(name).trim(); }
+
+function renderDashboard() {
+  const tasks = state.tasks;
+  const now = new Date();
+  const tstr = todayStr();
+  const weekAhead = new Date(now.getTime() + 7 * 86400000);
+  const completed = tasks.filter(t => t.status === "Completed");
+  const pending = tasks.filter(t => t.status === "Pending");
+  const overdue = tasks.filter(isOverdue);
+  const today = tasks.filter(t => t.dueDate === tstr && t.status === "Pending");
+  const week = tasks.filter(t => t.dueDate && t.dueDate >= tstr && new Date(t.dueDate) <= weekAhead && t.status === "Pending");
+  const rate = tasks.length ? Math.round(completed.length / tasks.length * 100) : 0;
+
+  const upcoming = pending.filter(t => t.dueDate).sort((a, b) => dueDateTime(a) - dueDateTime(b)).slice(0, 5);
+
+  return '' +
+  '<div class="stats">' +
+    stat(tasks.length, "Total tasks") +
+    stat(completed.length, "Completed", "good") +
+    stat(pending.length, "Pending") +
+    stat(overdue.length, "Overdue", overdue.length ? "alert" : "") +
+    stat(today.length, "Due today") +
+    stat(week.length, "Due this week") +
+  '</div>' +
+  '<div class="charts">' +
+    '<div class="chart"><h3>Completion rate</h3>' + radialChart(rate) + "</div>" +
+    '<div class="chart"><h3>Tasks by priority</h3>' + priorityBars(tasks) + "</div>" +
+    '<div class="chart"><h3>Tasks by category</h3>' + categoryDonut(tasks) + "</div>" +
+    '<div class="chart"><h3>Completions, last 7 days</h3>' + weeklyLine(completed) + "</div>" +
+  '</div>' +
+  '<div class="chart" style="margin-top:14px"><h3>Upcoming deadlines</h3>' +
+    (upcoming.length ? '<div class="tlist">' + upcoming.map(t => taskCardHTML(t, false)).join("") + "</div>"
+     : '<div class="empty"><b>Nothing scheduled</b>Add due dates to see deadlines here.</div>') +
+  "</div>";
+}
+function stat(v, l, cls) { return '<div class="stat ' + (cls || "") + '"><div class="v">' + v + '</div><div class="l">' + l + "</div></div>"; }
+
+function radialChart(pct) {
+  const r = 52, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
+  return '<svg viewBox="0 0 140 140" width="150" style="display:block;margin:auto">' +
+    '<circle cx="70" cy="70" r="' + r + '" fill="none" stroke="' + cssVar("--line") + '" stroke-width="12"/>' +
+    '<circle cx="70" cy="70" r="' + r + '" fill="none" stroke="' + cssVar("--ok") + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + c + '" stroke-dashoffset="' + off + '" transform="rotate(-90 70 70)"/>' +
+    '<text x="70" y="76" text-anchor="middle" font-size="24" font-weight="700" fill="' + cssVar("--ink") + '" font-family="IBM Plex Mono">' + pct + '%</text></svg>';
+}
+function priorityBars(tasks) {
+  const order = ["Critical", "High", "Medium", "Low"];
+  const counts = order.map(p => tasks.filter(t => t.priority === p).length);
+  const max = Math.max(1, ...counts);
+  let rows = "";
+  order.forEach((p, i) => {
+    const w = Math.round(counts[i] / max * 100);
+    rows += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px">' +
+      '<span style="width:60px;color:var(--ink-2)">' + p + '</span>' +
+      '<div style="flex:1;background:var(--paper);border-radius:4px;height:16px"><div style="width:' + w + '%;height:16px;border-radius:4px;background:' + cssVar(PRIORITY_COLORS[p]) + '"></div></div>' +
+      '<span class="mono" style="width:24px;text-align:right">' + counts[i] + "</span></div>";
+  });
+  return rows;
+}
+function categoryDonut(tasks) {
+  const byCat = {};
+  tasks.forEach(t => { const c = t.category || "General"; byCat[c] = (byCat[c] || 0) + 1; });
+  const cats = Object.keys(byCat);
+  if (!cats.length) return '<div class="empty">No data yet</div>';
+  const palette = ["--accent", "--high", "--ok", "--crit", "--low", "--med"];
+  const total = tasks.length; const r = 50, c = 2 * Math.PI * r;
+  let offset = 0, segs = "", legend = "";
+  cats.forEach((cat, i) => {
+    const frac = byCat[cat] / total;
+    const color = cssVar(palette[i % palette.length]);
+    segs += '<circle cx="70" cy="70" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="18" stroke-dasharray="' + (frac * c) + " " + c + '" stroke-dashoffset="' + (-offset * c) + '" transform="rotate(-90 70 70)"/>';
+    legend += '<span><i style="background:' + color + '"></i>' + esc(cat) + " (" + byCat[cat] + ")</span>";
+    offset += frac;
+  });
+  return '<svg viewBox="0 0 140 140" width="150" style="display:block;margin:auto">' + segs +
+    '<text x="70" y="76" text-anchor="middle" font-size="20" font-weight="700" fill="' + cssVar("--ink") + '" font-family="IBM Plex Mono">' + total + "</text></svg>" +
+    '<div class="legend">' + legend + "</div>";
+}
+function weeklyLine(completed) {
+  const days = [], counts = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000);
+    const ds = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    days.push(d.toLocaleDateString("en-IN", { weekday: "short" }));
+    counts.push(completed.filter(t => (t.completedAt || "").slice(0, 10) === ds).length);
+  }
+  const max = Math.max(1, ...counts);
+  const pts = counts.map((v, i) => (20 + i * 43) + "," + (90 - v / max * 70)).join(" ");
+  let labels = "", dots = "";
+  counts.forEach((v, i) => {
+    const x = 20 + i * 43, y = 90 - v / max * 70;
+    dots += '<circle cx="' + x + '" cy="' + y + '" r="3.5" fill="' + cssVar("--accent") + '"/>' +
+            '<text x="' + x + '" y="' + (y - 8) + '" text-anchor="middle" font-size="10" fill="' + cssVar("--ink-2") + '" font-family="IBM Plex Mono">' + v + "</text>";
+    labels += '<text x="' + x + '" y="106" text-anchor="middle" font-size="10" fill="' + cssVar("--ink-3") + '">' + days[i] + "</text>";
+  });
+  return '<svg viewBox="0 0 300 112" style="width:100%"><polyline points="' + pts + '" fill="none" stroke="' + cssVar("--accent") + '" stroke-width="2"/>' + dots + labels + "</svg>";
+}
+
+// ---------------- Modal ----------------
+function openModal(id) {
+  state.editingId = id || null;
+  const t = id ? state.tasks.find(x => x.id === id) : null;
+  $("#modalTitle").textContent = t ? "Edit task" : "Add task";
+  $("#mName").value = t ? t.name : "";
+  $("#mDesc").value = t ? t.description || "" : "";
+  $("#mCat").value = t ? t.category || "" : "";
+  $("#mPriority").value = t ? t.priority : "Medium";
+  $("#mDate").value = t ? t.dueDate || "" : "";
+  $("#mTime").value = t ? t.dueTime || "" : "";
+  const std = ["", "5", "15", "30", "60", "1440"];
+  if (t && t.reminder && !std.includes(String(t.reminder))) {
+    $("#mReminder").value = "custom"; $("#customRemRow").style.display = "grid"; $("#mCustomRem").value = t.reminder;
+  } else {
+    $("#mReminder").value = t ? String(t.reminder || "") : ""; $("#customRemRow").style.display = "none"; $("#mCustomRem").value = "";
+  }
+  $("#mRecurring").value = t ? t.recurring || "None" : "None";
+  $("#mAssigned").value = t ? t.assignedTo || "" : "";
+  $("#mAttach").value = t ? t.attachment || "" : "";
+  $("#mNotes").value = t ? t.notes || "" : "";
+  $("#mError").textContent = "";
+  $("#modalOverlay").classList.add("open");
+  $("#mName").focus();
+}
+function closeModal() { $("#modalOverlay").classList.remove("open"); }
+
+function submitModal() {
+  const name = $("#mName").value.trim();
+  if (!name) { $("#mError").textContent = "Task name is required"; return; }
+  let reminder = $("#mReminder").value;
+  if (reminder === "custom") {
+    reminder = $("#mCustomRem").value.trim();
+    if (!reminder || Number(reminder) < 1) { $("#mError").textContent = "Enter custom reminder minutes"; return; }
+  }
+  const dueDate = $("#mDate").value, dueTime = $("#mTime").value;
+  if (reminder && !dueDate) { $("#mError").textContent = "Reminders need a due date"; return; }
+  if (dueTime && !dueDate) { $("#mError").textContent = "Due time needs a due date"; return; }
+  const attach = $("#mAttach").value.trim();
+  if (attach && !/^https?:\/\//i.test(attach)) { $("#mError").textContent = "Attachment must be a full link starting with http"; return; }
+
+  const existing = state.editingId ? state.tasks.find(x => x.id === state.editingId) : null;
+  const t = {
+    id: existing ? existing.id : uid(),
+    name: name,
+    description: $("#mDesc").value.trim(),
+    category: $("#mCat").value.trim() || "General",
+    priority: $("#mPriority").value,
+    status: existing ? existing.status : "Pending",
+    dueDate: dueDate, dueTime: dueTime,
+    reminder: reminder, recurring: $("#mRecurring").value,
+    createdAt: existing ? existing.createdAt : new Date().toISOString(),
+    completedAt: existing ? existing.completedAt || "" : "",
+    assignedTo: $("#mAssigned").value.trim(),
+    attachment: attach,
+    notes: $("#mNotes").value.trim()
+  };
+  delete state.notified[t.id]; // edited task gets a fresh reminder cycle
+  saveTask(t);
+  closeModal();
+  toast(existing ? "Task updated" : "Task added");
+}
+
+// ---------------- Export ----------------
+function exportCSV() {
+  const headers = ["Task ID","Task Name","Description","Category","Priority","Status","Due Date","Due Time","Reminder (min before)","Recurring","Created","Updated","Completed","Assigned To","Notes","Attachment"];
+  const rows = state.tasks.map(t => [t.id,t.name,t.description,t.category,t.priority,t.status,t.dueDate,t.dueTime,t.reminder,t.recurring,t.createdAt,t.updatedAt||"",t.completedAt,t.assignedTo,t.notes,t.attachment]
+    .map(v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"').join(","));
+  const blob = new Blob([headers.join(",") + "\n" + rows.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "tasks-" + todayStr() + ".csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ---------------- Category filter options ----------------
+function refreshCategoryOptions() {
+  const cats = [...new Set(state.tasks.map(t => t.category || "General"))].sort();
+  const sel = $("#fCategory");
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All categories</option>' + cats.map(c => '<option' + (c === cur ? " selected" : "") + ">" + esc(c) + "</option>").join("");
+  $("#catList").innerHTML = cats.map(c => "<option>" + esc(c) + "</option>").join("");
+}
+
+// ---------------- Wiring ----------------
+document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#nav button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  state.view = b.dataset.view;
+  render();
+}));
+$("#addBtn").addEventListener("click", () => { requestNotifyPermission(); openModal(null); });
+$("#mCancel").addEventListener("click", closeModal);
+$("#mSave").addEventListener("click", submitModal);
+$("#modalOverlay").addEventListener("click", e => { if (e.target === e.currentTarget) closeModal(); });
+$("#mReminder").addEventListener("change", e => { $("#customRemRow").style.display = e.target.value === "custom" ? "grid" : "none"; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+["q","fStatus","fPriority","fCategory","sortBy"].forEach(id => {
+  $("#" + id).addEventListener("input", e => { state[id] = e.target.value; render(); });
+});
+$("#exportBtn").addEventListener("click", exportCSV);
+$("#themeBtn").addEventListener("click", () => {
+  const cur = document.body.getAttribute("data-theme");
+  document.body.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+  render();
+});
+
+// ---------------- Boot ----------------
+function boot() {
+  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    document.body.setAttribute("data-theme", "dark");
+  }
+  if (DEMO) {
+    setLamp("demo", "demo mode, not connected to sheet");
+    $("#brandTag").textContent = "demo";
+    const t = todayStr();
+    state.tasks = [
+      { id: uid(), name: "Send white-label rate card to open partner threads", category: "Partnerships", priority: "Critical", status: "Pending", dueDate: t, dueTime: "17:00", reminder: "60", recurring: "None", createdAt: new Date().toISOString(), description: "Blocking five open conversations", assignedTo: "", notes: "", attachment: "", completedAt: "" },
+      { id: uid(), name: "Review supplier acquisition landing page metrics", category: "Piping Mart", priority: "High", status: "Pending", dueDate: t, dueTime: "", reminder: "", recurring: "Weekly", createdAt: new Date().toISOString(), description: "", assignedTo: "", notes: "", attachment: "", completedAt: "" },
+      { id: uid(), name: "Follow up on exhibition leads batch 2", category: "Sales", priority: "Medium", status: "Completed", dueDate: t, dueTime: "", reminder: "", recurring: "None", createdAt: new Date(Date.now() - 86400000).toISOString(), completedAt: new Date().toISOString(), description: "", assignedTo: "", notes: "", attachment: "" }
+    ];
+    toast("Demo mode. Add the script URL and token in the file to connect your sheet.");
+  } else {
+    refreshFromSheet();
+    setInterval(() => refreshFromSheet(true), POLL_SECONDS * 1000);
+    setInterval(flushQueue, 20000);
+    window.addEventListener("online", flushQueue);
+  }
+  setInterval(reminderTick, 30000);
+  requestNotifyPermission();
+  render();
+}
+boot();
+
+</script>
+</body>
+</html>
